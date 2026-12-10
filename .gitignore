@@ -3,3 +3,8 @@ scripts/last_drive_publish_report.json
 *.backup
 *.fixed
 *.win.html
+
+node_modules/
+.semgrep-cache/
+__pycache__/
+*.pyc

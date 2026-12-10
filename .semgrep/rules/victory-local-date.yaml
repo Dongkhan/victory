@@ -1,0 +1,16 @@
+rules:
+  - id: victory-utc-date-used-as-local-day
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      toISOString() 은 UTC 날짜를 돌려줘서 한국 시간 오전 9시 이전에는 어제 날짜가 됩니다
+      (Relax Routine v0.1 "local date" 수정, 커밋 3a7046d 와 같은 유형).
+      오늘 날짜가 필요하면 getFullYear/getMonth/getDate 로 만들거나
+      toLocaleDateString('sv-SE') 를 쓰세요. UTC 날짜가 정말 필요하면 줄 앞에 nosemgrep 주석과 이유를 남기세요.
+    metadata:
+      origin: "commit 3a7046d (local date), 사용자 보고 반복 지적"
+    pattern-either:
+      - pattern: $D.toISOString().slice(0, 10)
+      - pattern: $D.toISOString().substring(0, 10)
+      - pattern: $D.toISOString().split("T")[0]
+      - pattern: $D.toISOString().split('T')[0]

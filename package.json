@@ -1,0 +1,12 @@
+{
+  "name": "victory-guard",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Dongkhan/victory 저장소 푸시 전 검사(lefthook) 설치용. 앱 코드는 각 하위 폴더의 package.json 을 따른다.",
+  "scripts": {
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "lefthook": "^1.11.0"
+  }
+}

@@ -14,7 +14,8 @@ import { usePatientBoard } from './features/patients/usePatientBoard';
 import { supabase } from './lib/supabaseClient';
 import { useLocalStorageState } from './lib/useLocalStorageState';
 
-const today = new Date().toISOString().slice(0, 10);
+// 한국 시간 기준 오늘 날짜(YYYY-MM-DD). toISOString 은 UTC 라 오전 9시 이전에 어제가 된다.
+const today = new Date().toLocaleDateString('sv-SE');
 
 const initialPatients: TodayPatient[] = [
   { id: 'p-1', date: today, name: '홍길동', appointmentTime: '09:30', status: 'waiting', sortOrder: 1 },

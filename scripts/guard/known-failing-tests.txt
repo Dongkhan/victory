@@ -1,0 +1,7 @@
+# 푸시 전 pytest 에서 제외하는 "이미 깨져 있던" 시험 목록 (기준선 2026-12-10, origin/main f62ca10).
+# 시험 내용은 그대로 두고, 아래 4건은 앱이 v3.x 로 올라간 뒤 예전 버전 문구(v3.4, v1.5)를 찾아서 실패한다.
+# 새로 실패하는 시험은 여기에 추가하지 말고 고치세요. 항목을 고치면 이 줄도 지웁니다.
+tests/test_ba_cbti_rr_prelaunch_latest.py::test_rr_v25_clarifies_first_screen_and_latest_index
+tests/test_latest_five_followup_fixes.py::test_root_index_exposes_actual_latest_products
+tests/test_latest_five_improvement_fixes.py::test_root_index_deep_links_latest_executables
+tests/test_prelaunch_round9_four_project_hardening.py::test_relax_v15_blocks_false_completion_and_focuses_accessibility
