@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111111">
+<title>체스프렌즈 1988 — 살아있는 배틀 체스</title>
+<style>
+  :root {
+    --paper: #f6f2e8;
+    --panel: rgba(248, 244, 234, 0.94);
+    --ink: #17161a;
+    --muted: #585560;
+    --line: #232128;
+    --accent: #2c64d8;
+    --accent-ink: #ffffff;
+    --shadow: 0 10px 28px rgba(14, 18, 28, 0.28);
+    --rad: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --top-bar: 36px;
+  }
+
+  body.retro {
+    --paper: #f4f1e6;
+    --panel: #f4f1e6;
+    --ink: #111111;
+    --muted: #222222;
+    --line: #111111;
+    --accent: #111111;
+    --accent-ink: #f4f1e6;
+    --shadow: 3px 3px 0 #111111;
+    --rad: 0px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #111111; color: var(--ink); font-family: var(--font);
+    touch-action: none;
+  }
+
+  #scene {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none;
+  }
+
+  #overlay {
+    position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 15;
+  }
+
+  /* 1988 Mac System 6 style top menu bar */
+  #menubar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--panel);
+    border-bottom: 2px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    min-height: calc(var(--top-bar) + env(safe-area-inset-top, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    backdrop-filter: blur(8px);
+  }
+  body.retro #menubar {
+    backdrop-filter: none;
+    background: #f4f1e6;
+    border-bottom: 2px solid #111111;
+  }
+
+  .menu-left, .menu-right {
+    display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+  }
+  .menu-left { overflow-x: auto; scrollbar-width: none; }
+  .menu-left::-webkit-scrollbar { display: none; }
+
+  .brand {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-weight: 800; font-size: 13px; letter-spacing: -0.02em;
+    padding: 3px 6px 3px 2px; white-space: nowrap;
+  }
+  .brand-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; font-size: 14px; line-height: 1;
+    border: 1.5px solid var(--line); border-radius: 4px;
+    background: var(--ink); color: var(--paper);
+  }
+  body.retro .brand-mark { border-radius: 0; }
+
+  .mbtn {
+    appearance: none; border: 1.5px solid transparent; background: transparent;
+    color: var(--ink); font: 700 12px/1 var(--font);
+    padding: 6px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    transition: background 0.12s, color 0.12s;
+  }
+  .mbtn:hover, .mbtn:active {
+    background: var(--ink); color: var(--paper);
+  }
+  body.retro .mbtn {
+    border-radius: 0; border: 1px solid transparent; padding: 5px 7px;
+  }
+  body.retro .mbtn:active, body.retro .mbtn:hover {
+    background: #111111; color: #f4f1e6;
+  }
+
+  #clock {
+    font: 700 12px/1 var(--mono); padding: 4px 6px; white-space: nowrap;
+    letter-spacing: -0.02em;
+  }
+
+  /* Bottom HUD strip */
+  #hud {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+    padding: 8px max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    opacity: 0; transform: translateY(12px); transition: opacity 0.25s, transform 0.25s;
+  }
+  body.playing #hud { opacity: 1; transform: translateY(0); }
+
+  .hud-card {
+    pointer-events: auto;
+    width: min(680px, 100%);
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: var(--rad);
+    box-shadow: var(--shadow);
+    padding: 8px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+    backdrop-filter: blur(8px);
+  }
+  body.retro .hud-card {
+    backdrop-filter: none;
+  }
+
+  .hud-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 24px;
+  }
+  .opp-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-weight: 800; font-size: 13px; white-space: nowrap;
+    padding: 2px 8px; border: 1.5px solid var(--line); border-radius: 999px;
+    background: rgba(17, 17, 17, 0.05);
+  }
+  body.retro .opp-pill { border-radius: 0; background: #f4f1e6; }
+
+  #status {
+    flex: 1; text-align: center; font-size: 13px; font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  #caught {
+    display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 1;
+    white-space: nowrap; overflow: hidden; max-width: 140px;
+  }
+  #caught .w { color: #2b2930; }
+  #caught .b { color: #6c6a74; }
+  body.retro #caught .w, body.retro #caught .b { color: #111111; }
+
+  .hud-actions {
+    display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+  }
+  .act {
+    appearance: none;
+    border: 1.5px solid var(--line);
+    background: var(--paper); color: var(--ink);
+    font: 700 13px/1 var(--font);
+    padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    min-height: 36px; min-width: 68px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .act:active { transform: translateY(1px); background: var(--ink); color: var(--paper); }
+  body.retro .act {
+    border-radius: 0; box-shadow: 2px 2px 0 #111111;
+  }
+  body.retro .act:active {
+    box-shadow: none; transform: translate(2px, 2px);
+  }
+
+  /* Comic battle word popups */
+  .pop {
+    position: absolute; transform: translate(-50%, -50%);
+    font: 900 22px/1 var(--font); color: #111111;
+    background: #fff9dc; border: 2.5px solid #111111;
+    padding: 4px 10px; border-radius: 999px;
+    box-shadow: 3px 3px 0 #111111;
+    white-space: nowrap;
+    animation: popFloat 1.05s cubic-bezier(.2,.85,.3,1) forwards;
+  }
+  .pop.big { font-size: 30px; padding: 6px 14px; }
+  .pop.alert { background: #ffe055; color: #111111; }
+  body.retro .pop {
+    background: #f4f1e6; color: #111111; border-radius: 0; border-width: 2.5px;
+  }
+  body.retro .pop.alert {
+    background: #111111; color: #f4f1e6; box-shadow: 3px 3px 0 #f4f1e6, 4px 4px 0 #111111;
+  }
+  @keyframes popFloat {
+    0% { opacity: 0; transform: translate(-50%, -20%) scale(0.5); }
+    18% { opacity: 1; transform: translate(-50%, -65%) scale(1.12); }
+    35% { opacity: 1; transform: translate(-50%, -80%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -145%) scale(0.95); }
+  }
+
+  /* Modal backdrop & 1988 Mac window chrome */
+  .dlg {
+    position: fixed; inset: 0; z-index: 40;
+    display: none; align-items: center; justify-content: center;
+    padding: calc(var(--top-bar) + 12px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: rgba(12, 14, 20, 0.36);
+  }
+  body.retro .dlg {
+    background: repeating-conic-gradient(rgba(17,17,17,0.28) 0% 25%, transparent 0% 50%) 50% / 4px 4px;
+  }
+  .dlg.show { display: flex; }
+
+  .win {
+    width: min(460px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: var(--rad);
+    box-shadow: var(--shadow);
+  }
+  .win-bar {
+    display: flex; align-items: center; justify-content: center; position: relative;
+    padding: 8px 12px;
+    border-bottom: 2px solid var(--line);
+    font-weight: 800; font-size: 14px;
+    background: rgba(17, 17, 17, 0.05);
+  }
+  body.retro .win-bar {
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        #111111 0px, #111111 1px,
+        #f4f1e6 1px, #f4f1e6 3px
+      );
+    padding: 5px 12px;
+  }
+  .win-title {
+    padding: 2px 10px;
+    background: var(--paper);
+    letter-spacing: -0.02em;
+  }
+  .win-body {
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+
+  .subtitle {
+    margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; text-align: center;
+  }
+
+  .sec-label {
+    font-size: 12px; font-weight: 800; margin: 0 0 6px; letter-spacing: -0.01em;
+  }
+
+  #levels {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  }
+  #levels button {
+    appearance: none; text-align: left; cursor: pointer;
+    border: 1.5px solid var(--line); border-radius: 9px;
+    background: var(--paper); color: var(--ink);
+    padding: 8px 9px;
+    display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto;
+    column-gap: 7px; align-items: center;
+  }
+  #levels button .face {
+    grid-row: 1 / span 2; font-size: 20px; text-align: center; line-height: 1;
+  }
+  #levels button b { font-size: 13px; line-height: 1.2; }
+  #levels button small { font-size: 11px; color: var(--muted); line-height: 1.25; }
+  #levels button.on {
+    background: var(--accent); color: var(--accent-ink); border-color: var(--line);
+  }
+  #levels button.on small { color: var(--accent-ink); opacity: 0.9; }
+  body.retro #levels button { border-radius: 0; box-shadow: 2px 2px 0 #111111; }
+  body.retro #levels button.on { background: #111111; color: #f4f1e6; box-shadow: none; }
+
+  .opts {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px;
+  }
+  .seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
+  .seg button {
+    appearance: none; cursor: pointer;
+    border: 1.5px solid var(--line); border-radius: 7px;
+    background: var(--paper); color: var(--ink);
+    font: 700 12px/1.2 var(--font); padding: 8px 6px;
+  }
+  .seg button.on {
+    background: var(--accent); color: var(--accent-ink);
+  }
+  body.retro .seg button { border-radius: 0; }
+
+  .primary {
+    appearance: none; cursor: pointer; width: 100%;
+    border: 2px solid var(--line); border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink);
+    font: 800 16px/1 var(--font); padding: 13px 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  }
+  .primary:active { transform: translateY(1px); }
+  body.retro .primary {
+    border-radius: 0; background: #111111; color: #f4f1e6;
+    box-shadow: 3px 3px 0 #111111, inset 0 0 0 2px #f4f1e6;
+  }
+
+  .tip-line {
+    font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.4;
+  }
+
+  /* Promotion dialog */
+  .promo-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  }
+  .promo-grid button {
+    appearance: none; cursor: pointer;
+    border: 2px solid var(--line); border-radius: 10px;
+    background: var(--paper); color: var(--ink);
+    font: 800 18px/1 var(--font); padding: 16px 10px;
+  }
+  .promo-grid button:active { background: var(--ink); color: var(--paper); }
+  body.retro .promo-grid button { border-radius: 0; box-shadow: 2px 2px 0 #111111; }
+
+  /* End dialog */
+  #end-title { margin: 4px 0 0; font-size: 24px; text-align: center; }
+  #end-sub { margin: 0 0 6px; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.45; }
+  .end-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .end-btns .act { min-height: 44px; font-size: 14px; }
+
+  @media (max-width: 520px) {
+    .brand-text { display: none; }
+    .mbtn { font-size: 11.5px; padding: 5px 6px; }
+    #clock { font-size: 11px; padding: 4px 2px; }
+    .hud-card { padding: 7px 9px; }
+    .act { font-size: 12px; padding: 7px 9px; min-width: 56px; min-height: 34px; }
+    #caught { max-width: 90px; font-size: 12px; }
+    .win-body { padding: 11px; gap: 10px; }
+    #levels button { padding: 7px; }
+  }
+</style>
+</head>
+<body class="retro">
+<canvas id="scene" aria-label="살아있는 3D 배틀 체스판"></canvas>
+<div id="overlay" aria-hidden="true"></div>
+
+<header id="menubar">
+  <div class="menu-left">
+    <span class="brand"><span class="brand-mark">♞&#xFE0E;</span><span class="brand-text">배틀 체스 1988</span></span>
+    <button id="btn-new" class="mbtn" type="button">새 대국</button>
+    <button id="btn-style" class="mbtn" type="button">화면: 1988</button>
+    <button id="btn-sound" class="mbtn" type="button">소리: 켬</button>
+    <button id="btn-view" class="mbtn" type="button">시점</button>
+  </div>
+  <div class="menu-right">
+    <span id="clock" aria-label="현재 시각"></span>
+  </div>
+</header>
+
+<section id="hud" aria-live="polite">
+  <div class="hud-card">
+    <div class="hud-top">
+      <span class="opp-pill"><span id="opp-face">🐤</span><span id="opp-name">병아리</span></span>
+      <span id="status">내 차례예요. 말을 눌러 보세요</span>
+      <span id="caught" aria-label="잡은 말"></span>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-undo" class="act" type="button">↩ 무르기</button>
+      <button id="btn-hint" class="act" type="button">💡 힌트</button>
+    </div>
+  </div>
+</section>
+
+<!-- Start / Options Window -->
+<div id="dlg-start" class="dlg show" role="dialog" aria-modal="true" aria-labelledby="start-title">
+  <div class="win">
+    <div class="win-bar"><span id="start-title" class="win-title">체스프렌즈 · 살아있는 체스</span></div>
+    <div class="win-body">
+      <p class="subtitle">말을 누르면 직접 걸어가고, 잡을 때는 칼과 마법으로 한 판 겨룹니다.</p>
+      <div>
+        <div class="sec-label">상대 고르기</div>
+        <div id="levels"></div>
+      </div>
+      <div class="opts">
+        <div>
+          <div class="sec-label">화면 스타일</div>
+          <div id="opt-style" class="seg">
+            <button type="button" data-v="retro">1988 흑백</button>
+            <button type="button" data-v="color">컬러 잉크</button>
+          </div>
+        </div>
+        <div>
+          <div class="sec-label">내 말 색깔</div>
+          <div id="opt-color" class="seg">
+            <button type="button" data-v="w">흰 말 (선공)</button>
+            <button type="button" data-v="b">검은 말</button>
+          </div>
+        </div>
+        <div>
+          <div class="sec-label">전투 연출</div>
+          <div id="opt-battle" class="seg">
+            <button type="button" data-v="true">싸우기 켬</button>
+            <button type="button" data-v="false">바로 잡기</button>
+          </div>
+        </div>
+        <div>
+          <div class="sec-label">움직임 속도</div>
+          <div id="opt-speed" class="seg">
+            <button type="button" data-v="normal">보통</button>
+            <button type="button" data-v="fast">빠르게</button>
+          </div>
+        </div>
+      </div>
+      <button id="btn-go" class="primary" type="button">대국 시작</button>
+      <div class="tip-line">터치: 말 고르기·이동 &nbsp;|&nbsp; 한 손가락 끌기: 카메라 돌리기 &nbsp;|&nbsp; 두 손가락: 확대·축소</div>
+    </div>
+  </div>
+</div>
+
+<!-- Promotion Window -->
+<div id="dlg-promo" class="dlg" role="dialog" aria-modal="true" aria-labelledby="promo-title">
+  <div class="win">
+    <div class="win-bar"><span id="promo-title" class="win-title">승진! 어떤 말로 변신할까요?</span></div>
+    <div class="win-body">
+      <div class="promo-grid">
+        <button type="button" data-t="q">♛&#xFE0E; 여왕</button>
+        <button type="button" data-t="r">♜&#xFE0E; 성탑</button>
+        <button type="button" data-t="b">♝&#xFE0E; 비숍</button>
+        <button type="button" data-t="n">♞&#xFE0E; 기사</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- End Window -->
+<div id="dlg-end" class="dlg" role="dialog" aria-modal="true" aria-labelledby="end-title">
+  <div class="win">
+    <div class="win-bar"><span class="win-title">대국 결과</span></div>
+    <div class="win-body">
+      <h2 id="end-title">이겼어요!</h2>
+      <p id="end-sub"></p>
+      <div class="end-btns">
+        <button id="btn-again" class="primary" type="button">다시 한 판</button>
+        <button id="btn-menu" class="act" type="button">상대 바꾸기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--APP_SCRIPT-->
+</body>
+</html>

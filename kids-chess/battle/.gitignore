@@ -1,0 +1,5 @@
+node_modules/
+dist/
+android/build/
+android/out/*.apk
+android/out/*.sha256

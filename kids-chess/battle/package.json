@@ -1,0 +1,15 @@
+{
+  "name": "kids-chess-battle",
+  "version": "0.3.0",
+  "private": true,
+  "description": "체스프렌즈 살아있는 체스: Three.js animated battle chess (offline single HTML + Android WebView APK)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/engine.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}
