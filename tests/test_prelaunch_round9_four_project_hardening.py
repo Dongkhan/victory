@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,8 +22,9 @@ def test_relax_v15_blocks_false_completion_and_focuses_accessibility():
     assert "env(safe-area-inset-top" in html
     assert "max-height:calc(100dvh" in html
     assert "prototype/v1.5.html" in index
-    assert "최신 실행 파일은 v1.5" in index
-    assert index.count("<small>latest</small>") == 1
+    assert (ROOT / "relax-routine/prototype/v3.10.6.html").is_file()
+    assert '<a href="prototype/v3.10.6.html">Relax Routine v0.1</a> <small>latest · APK linked</small>' in index
+    assert len(re.findall(r"<small>latest(?:\s*·[^<]*)?</small>", index)) == 1
 
 
 def test_cbti_v13_updates_reason_badges_and_rejects_impossible_imports():

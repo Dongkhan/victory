@@ -10,7 +10,8 @@ def read(rel: str) -> str:
 
 def test_root_index_deep_links_latest_executables():
     index = read("index.html")
-    assert 'href="relax-routine/prototype/v3.4.html"' in index
+    assert (ROOT / "relax-routine/prototype/v3.10.6.html").is_file()
+    assert 'href="relax-routine/prototype/v3.10.6.html"' in index
     assert 'href="behavioral-activation/prototype/v2.8.html"' in index
     assert 'href="cbti-care/prototype/v2.272.html"' in index
     assert 'href="DH-TALK_V2/app/"' in index

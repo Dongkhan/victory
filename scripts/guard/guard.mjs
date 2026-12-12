@@ -5,8 +5,7 @@
 //   node scripts/guard/guard.mjs semgrep-test
 //   node scripts/guard/guard.mjs semgrep-scan [파일...]
 import { spawnSync } from "node:child_process";
-import { readFileSync, existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -51,12 +50,8 @@ const [task, ...rest] = process.argv.slice(2);
 if (task === "pytest") {
   const py = findPython(true);
   if (!py) fail("pytest 가 있는 Python 을 찾지 못했습니다. `pip install pytest` 후 다시 실행하거나 PYTHON 환경변수로 경로를 지정하세요.");
-  const listFile = join(ROOT, "scripts", "guard", "known-failing-tests.txt");
-  const deselect = existsSync(listFile)
-    ? readFileSync(listFile, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
-    : [];
-  const args = ["-m", "pytest", "tests", "-q", ...deselect.flatMap((id) => ["--deselect", id])];
-  console.log(`[guard] pytest 실행 (알려진 기존 실패 ${deselect.length}건 제외: scripts/guard/known-failing-tests.txt)`);
+  const args = ["-m", "pytest", "tests", "-q"];
+  console.log("[guard] pytest 실행 (전체 테스트, 제외 0건)");
   process.exit(stream(py, args));
 }
 
