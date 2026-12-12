@@ -78,14 +78,17 @@ scene.add(ground);
 // target markers: floating diamonds for empty squares, rings around pieces that can be captured
 const markerMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#7fc8ff', emissiveIntensity: 0.6, flatShading: true });
 const ringMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ff7a59', emissiveIntensity: 0.7, flatShading: true });
+const markerHitGeo = new THREE.SphereGeometry(0.34, 8, 6);
+const markerHitMat = new THREE.MeshBasicMaterial({ visible: false });
 const markers = [];
 for (let i = 0; i < 32; i++) {
   const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), markerMat);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 6, 24), ringMat);
+  const hit = new THREE.Mesh(markerHitGeo, markerHitMat);
   ring.rotation.x = Math.PI / 2;
-  d.visible = ring.visible = false;
-  scene.add(d, ring);
-  markers.push({ d, ring });
+  d.visible = ring.visible = hit.visible = false;
+  scene.add(d, ring, hit);
+  markers.push({ d, ring, hit });
 }
 const hintMarker = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 4), new THREE.MeshStandardMaterial({ color: '#fff7c0', emissive: '#ffcc33', emissiveIntensity: 0.9, flatShading: true }));
 hintMarker.rotation.x = Math.PI;
@@ -106,10 +109,11 @@ function applyStyle() {
 applyStyle();
 
 // ------------------------------------------------------------------ camera rig
-const view = { az: 0, el: 0.66, zoom: 1, targetAz: 0, targetEl: 0.66, targetZoom: 1, base: 12, side: 'w', battleZoom: 1 };
+const canvasSize = () => ({ w: canvas.clientWidth || window.innerWidth, h: canvas.clientHeight || window.innerHeight });
+const defaultEl = () => { const { w, h } = canvasSize(); return w < h ? 0.86 : 0.72; };
+const view = { az: 0, el: defaultEl(), zoom: 1, targetAz: 0, targetEl: defaultEl(), targetZoom: 1, base: 12, side: 'w', battleZoom: 1 };
 function fitCamera() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const { w, h } = canvasSize();
   camera.aspect = w / h;
   const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const ht = vt * camera.aspect;
@@ -131,8 +135,7 @@ function placeCamera(shake) {
   camera.lookAt(tgt);
 }
 function resize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const { w, h } = canvasSize();
   fitCamera();
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
@@ -182,6 +185,7 @@ function spawnActor(p, r, c, pop = false) {
 function syncActors(state, pop = false) {
   clearActors();
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (state.board[r][c]) spawnActor(state.board[r][c], r, c, pop);
+  scene.updateMatrixWorld(true);
 }
 function removeActor(a) {
   scene.remove(a.root);
@@ -528,6 +532,7 @@ const ui = {
   levels: document.getElementById('levels'),
 };
 let GM = null;
+let aiTimer = null;
 let selectedActor = null;
 let level = +(localStorage.getItem('battlechess.level') || 1);
 let humanColor = localStorage.getItem('battlechess.color') || 'w';
@@ -536,12 +541,14 @@ const NAME = { p: '병사', n: '기사', b: '비숍', r: '성탑', q: '여왕', 
 const colName = (c) => (c === 'w' ? '흰 말' : '검은 말');
 
 function newGame() {
+  if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
   const lv = E.LEVELS.find((l) => l.id === level) || E.LEVELS[0];
   const vs2p = level === 0;
   GM = { state: E.startState(), posCounts: {}, hist: [], lv, level, vs2p, human: vs2p ? 'w' : humanColor, busy: false, ended: false, sel: null, targets: [], last: null };
   GM.posCounts[E.posKey(GM.state)] = 1;
   view.side = vs2p ? 'w' : GM.human;
   view.targetAz = 0;
+  view.targetEl = defaultEl();
   syncActors(GM.state, true);
   setLast(null);
   hideMarkers();
@@ -550,7 +557,8 @@ function newGame() {
   ui.oppName.textContent = vs2p ? '친구랑' : lv.nm;
   updateCaught();
   setStatus();
-  if (!GM.vs2p && GM.human === 'b') setTimeout(aiTurn, 900);
+  const g = GM;
+  if (!GM.vs2p && GM.human === 'b') aiTimer = setTimeout(() => { aiTimer = null; if (g === GM && !g.ended && !g.busy && g.state.turn !== g.human) aiTurn(); }, 900);
 }
 
 function setStatus(extra) {
@@ -575,7 +583,10 @@ function setLast(m) {
   for (const [r, c] of [m.from, m.to]) tiles[r][c].material = (r + c) % 2 ? tileMats.darkHi : tileMats.lightHi;
 }
 function hideMarkers() {
-  for (const mk of markers) mk.d.visible = mk.ring.visible = false;
+  for (const mk of markers) {
+    mk.d.visible = mk.ring.visible = mk.hit.visible = false;
+    mk.hit.userData.sq = null;
+  }
 }
 function showTargets(targets) {
   hideMarkers();
@@ -587,8 +598,19 @@ function showTargets(targets) {
     seen.add(key);
     const p = sqPos(m.to[0], m.to[1]);
     const mk = markers[i++];
-    if (m.capture && !m.ep) { mk.ring.visible = true; mk.ring.position.set(p.x, TH + 0.04, p.z); }
-    else { mk.d.visible = true; mk.d.position.set(p.x, 0.32, p.z); mk.d.userData.base = 0.32; }
+    mk.hit.visible = true;
+    mk.hit.userData.sq = [m.to[0], m.to[1]];
+    if (m.capture && !m.ep) {
+      mk.ring.visible = true;
+      mk.ring.position.set(p.x, TH + 0.04, p.z);
+      mk.hit.position.set(p.x, TH + 0.16, p.z);
+    } else {
+      mk.d.visible = true;
+      mk.d.position.set(p.x, 0.32, p.z);
+      mk.d.userData.base = 0.32;
+      mk.hit.position.set(p.x, 0.28, p.z);
+    }
+    mk.hit.updateMatrixWorld(true);
   }
 }
 function deselect() {
@@ -643,7 +665,15 @@ async function play(m) {
   const capType = m.ep ? 'p' : (g.state.board[m.to[0]][m.to[1]] || {}).t || null;
   g.hist.push({ state: JSON.stringify(g.state), pc: JSON.stringify(g.posCounts), last: g.last, mover, cap: capType });
   setStatus();
-  await animateMove(m, g.state);
+  try {
+    await animateMove(m, g.state);
+  } catch (err) {
+    if (g === GM) {
+      syncActors(g.state);
+      g.busy = false;
+    }
+    throw err;
+  }
   if (g !== GM) return; // a new game started meanwhile
   g.state = E.makeMove(g.state, m);
   g.last = m;
@@ -674,7 +704,7 @@ async function announceCheck() {
 
 async function aiTurn() {
   const g = GM;
-  if (g.ended) return;
+  if (!g || g.ended || g.busy) return;
   g.busy = true;
   g.thinking = true;
   setStatus();
@@ -777,16 +807,87 @@ const raycaster = new THREE.Raycaster();
 const pointers = new Map();
 let pinch0 = 0;
 let zoom0 = 1;
+function actorSq(a) {
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (actors[r][c] === a) return [r, c];
+  return null;
+}
+function hasLegalMove(r, c) {
+  if (!GM) return false;
+  const p = GM.state.board[r][c];
+  if (!p || p.col !== GM.state.turn) return false;
+  return E.legalMoves(GM.state).some((m) => m.from[0] === r && m.from[1] === c);
+}
 function pick(x, y) {
-  const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects([...allActors].map((a) => a.hit), false);
-  if (hits.length) {
-    const a = hits[0].object.userData.actor;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (actors[r][c] === a) return [r, c];
-  }
+
   const th = raycaster.intersectObjects(tiles.flat(), false);
-  return th.length ? th[0].object.userData.sq : null;
+  const tileSq = th.length ? th[0].object.userData.sq : null;
+
+  // 1) When a piece is selected, prioritize its legal destinations (markers, capturable enemies, target tiles)
+  if (GM && GM.sel && GM.targets.length) {
+    const isTarget = (r, c) => GM.targets.some((m) => m.to[0] === r && m.to[1] === c);
+
+    const activeMarkers = markers.filter((mk) => mk.hit.visible).map((mk) => mk.hit);
+    if (activeMarkers.length) {
+      const mh = raycaster.intersectObjects(activeMarkers, false);
+      if (mh.length && mh[0].object.userData.sq) return mh[0].object.userData.sq;
+    }
+
+    const capHits = [];
+    for (const m of GM.targets) {
+      if (!m.capture) continue;
+      const vr = m.ep ? m.from[0] : m.to[0];
+      const va = actors[vr][m.to[1]];
+      if (va) capHits.push({ hit: va.hit, sq: m.to });
+    }
+    if (capHits.length) {
+      const ch = raycaster.intersectObjects(capHits.map((c) => c.hit), false);
+      if (ch.length) {
+        const found = capHits.find((c) => c.hit === ch[0].object);
+        if (found) return found.sq;
+      }
+    }
+
+    if (tileSq && isTarget(tileSq[0], tileSq[1])) return tileSq;
+  }
+
+  // 2) Piece selection: prevent tall/immovable pieces from stealing taps aimed at pieces behind/in front of them
+  const turn = GM ? GM.state.turn : null;
+  const hits = raycaster.intersectObjects([...allActors].map((a) => a.hit), false);
+  const hitInfo = [];
+  for (const h of hits) {
+    const a = h.object.userData.actor;
+    const sq = actorSq(a);
+    if (!sq) continue;
+    if (hitInfo.some((item) => item.sq[0] === sq[0] && item.sq[1] === sq[1])) continue;
+    hitInfo.push({ sq, actor: a, localY: h.point.y - TH });
+  }
+
+  if (tileSq && GM) {
+    const tp = GM.state.board[tileSq[0]][tileSq[1]];
+    if (tp && tp.col === turn) {
+      if (!hitInfo.length) return tileSq;
+      const first = hitInfo[0];
+      if (first.sq[0] === tileSq[0] && first.sq[1] === tileSq[1]) return tileSq;
+      const firstMovable = hasLegalMove(first.sq[0], first.sq[1]);
+      const tileMovable = hasLegalMove(tileSq[0], tileSq[1]);
+      if ((tileMovable && !firstMovable) || first.localY > first.actor.rig.height * 0.5) return tileSq;
+    }
+  }
+
+  if (hitInfo.length) {
+    const first = hitInfo[0];
+    if (!hasLegalMove(first.sq[0], first.sq[1])) {
+      const movableOwn = hitInfo.find((h) => hasLegalMove(h.sq[0], h.sq[1]));
+      if (movableOwn) return movableOwn.sq;
+    }
+    return first.sq;
+  }
+
+  return tileSq;
 }
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
@@ -805,7 +906,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dy = e.clientY - p.y;
   p.x = e.clientX;
   p.y = e.clientY;
-  if (Math.hypot(p.x - p.sx, p.y - p.sy) > 10) p.moved = true;
+  if (Math.hypot(p.x - p.sx, p.y - p.sy) > (isMobile ? 14 : 10)) p.moved = true;
   if (pointers.size === 1 && p.moved) {
     view.targetAz = THREE.MathUtils.clamp(view.targetAz - dx * 0.006, -0.9, 0.9);
     view.targetEl = THREE.MathUtils.clamp(view.targetEl + dy * 0.004, 0.55, 1.35);
@@ -879,7 +980,7 @@ $('btn-undo').addEventListener('click', undo);
 $('btn-hint').addEventListener('click', hint);
 $('btn-style').addEventListener('click', () => { SET.style = SET.style === 'retro' ? 'color' : 'retro'; saveSet(); applyStyle(); syncButtons(); });
 $('btn-sound').addEventListener('click', () => { sfx.unlock(); sfx.setOn(!sfx.on); syncButtons(); });
-$('btn-view').addEventListener('click', () => { view.targetAz = 0; view.targetEl = view.targetEl > 1.0 ? 0.66 : 1.22; view.targetZoom = 1; });
+$('btn-view').addEventListener('click', () => { view.targetAz = 0; view.targetEl = view.targetEl > 1.05 ? defaultEl() : 1.24; view.targetZoom = 1; });
 syncButtons();
 
 function tickClock() {
@@ -944,7 +1045,7 @@ window.__chess = {
   get: () => ({ turn: GM.state.turn, busy: GM.busy, ended: GM.ended, hist: GM.hist.length, actors: allActors.size, pieces: GM.state.board.flat().filter(Boolean).length, status: ui.status.textContent, worker: !!worker }),
   tap: (r, c) => onSquare(r, c),
   uci: (s) => { const m = E.legalMoves(GM.state).find((x) => E.moveUci(x) === s.slice(0, 4) && (!x.promotion || x.promotion === (s[4] || 'q'))); if (m) play(m); return !!m; },
-  load: (fen, human = 'w', lvl = 1) => { level = lvl; humanColor = human; newGame(); GM.state = E.parseFEN(fen); GM.posCounts = {}; syncActors(GM.state); setStatus(); },
+  load: (fen, human = 'w', lvl = 1) => { level = lvl; humanColor = human; newGame(); if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; } GM.state = E.parseFEN(fen); GM.posCounts = {}; syncActors(GM.state); setStatus(); },
   setPR: (v) => { pixelRatio = v; resize(); },
   look: (az, el) => { view.targetAz = az; view.targetEl = el; },
 };

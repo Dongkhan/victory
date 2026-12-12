@@ -18,7 +18,7 @@ BT = SDK / "build-tools/35.0.1"
 PLATFORM = SDK / "platforms/android-36/android.jar"
 JDK = Path(os.environ.get("JAVA_HOME", str(Path.home() / "tools/jdk17")))
 OUT = PROJECT / "out"
-APK = OUT / "BattleChess1988-v0.3-debug.apk"
+APK = OUT / "BattleChess1988-v0.3.1-debug.apk"
 
 
 def run(args: list[str | Path]) -> None:

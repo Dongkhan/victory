@@ -256,11 +256,12 @@ export class Actor {
     if (rig.armL) this.rest.armL.set(-0.25, 0, -0.08);
     rig.armR.rotation.copy(this.rest.armR);
     rig.armL.rotation.copy(this.rest.armL);
-    // invisible hit box for tapping
+    // invisible hit box for tapping (tapered to match silhouette so tall pieces do not block pieces in front)
     if (this.hit) this.root.remove(this.hit);
     rig.height *= this.scale;
-    this.hit = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, rig.height, 8), new THREE.MeshBasicMaterial({ visible: false }));
-    this.hit.position.y = rig.height / 2;
+    const hitH = rig.height * 0.86;
+    this.hit = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.29, hitH, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    this.hit.position.y = hitH / 2;
     this.hit.userData.actor = this;
     this.root.add(this.hit);
   }
