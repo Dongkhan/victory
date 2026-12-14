@@ -217,8 +217,10 @@ def test_rr_v25_clarifies_first_screen_and_latest_index():
     assert "추천 전 짧게 체험하기" in html
     assert "급한 긴장 낮추기" in html
     assert "relax-routine-card-v25" in html
-    assert "prototype/v3.4.html" in index and "latest" in index
+    assert (ROOT / "relax-routine/prototype/v3.10.6.html").is_file()
+    assert '<a href="prototype/v3.10.6.html">Relax Routine v0.1</a> <small>latest · APK linked</small>' in index
+    assert "APK 연동 운영 파일은 <code>prototype/v3.10.6.html</code>" in index
     assert "prototype/v2.5.html" in index
     assert 'prototype/v2.4.html">Relax Routine v2.4</a><br>' in index
-    assert "최신 실행 파일은 v3.4" in index
-    assert "최신 v3.4" in root_index
+    assert "최신 v3.10.6" in root_index
+    assert 'href="relax-routine/prototype/v3.10.6.html"' in root_index

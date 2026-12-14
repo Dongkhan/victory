@@ -1,0 +1,13 @@
+rules:
+  - id: victory-no-dynamic-code-or-raw-html
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      eval, new Function, dangerouslySetInnerHTML 은 환자 이름이나 메시지 같은 입력값이 섞이면
+      스크립트가 실행되는 통로가 됩니다. 텍스트는 React 기본 출력이나 textContent 로 넣으세요.
+    metadata:
+      origin: "dh-talk, DH-TALK_V2 안전 게이트 하드닝(환자 이름 등 입력 표시 앱)"
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: <$C dangerouslySetInnerHTML={...} />

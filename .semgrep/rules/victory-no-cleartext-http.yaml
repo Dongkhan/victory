@@ -1,0 +1,17 @@
+rules:
+  - id: victory-no-cleartext-http-request
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      http:// 로 외부 서버에 요청하면 내용이 암호화되지 않고 지나갑니다(dh-talk hermes-mirror 가
+      http 릴레이를 거부하도록 만든 것과 같은 원칙). https:// 를 쓰세요.
+      localhost, 127.0.0.1 같은 같은 PC 주소만 예외입니다.
+    metadata:
+      origin: "dh-talk/test/hermes-mirror.test.mjs (http relay is rejected)"
+    patterns:
+      - pattern-either:
+          - pattern: fetch($URL, ...)
+          - pattern: axios.$M($URL, ...)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^["'`]http://(?!localhost|127\.0\.0\.1|\[::1\])

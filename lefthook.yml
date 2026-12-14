@@ -1,0 +1,36 @@
+# Lefthook: 커밋 전 빠른 검사, 푸시 전 전체 시험. 설치는 CONTRIBUTING.md 참고.
+# 모든 명령은 기존 도구(node --check, tsc, npm test, pytest, semgrep)를 그대로 연결한 것입니다.
+pre-commit:
+  parallel: true
+  commands:
+    node-syntax:
+      glob: "{dh-talk,scripts}/**/*.{js,mjs,cjs}"
+      run: for f in {staged_files}; do node --check "$f" || exit 1; done
+    py-syntax:
+      glob: "*.py"
+      run: node scripts/guard/guard.mjs pycompile {staged_files}
+    dhtalk-v2-types:
+      glob: "DH-TALK_V2/app/**/*.{ts,tsx}"
+      root: "DH-TALK_V2/app/"
+      run: npx tsc --noEmit
+    semgrep-staged:
+      run: node scripts/guard/guard.mjs semgrep-scan {staged_files}
+
+pre-push:
+  piped: false
+  commands:
+    pytest:
+      run: node scripts/guard/guard.mjs pytest
+    dh-talk-tests:
+      root: "dh-talk/"
+      run: npm test
+    dhtalk-v2-types:
+      root: "DH-TALK_V2/app/"
+      run: npx tsc --noEmit
+    dhtalk-v2-tests:
+      root: "DH-TALK_V2/app/"
+      run: npm test
+    semgrep-rule-tests:
+      run: node scripts/guard/guard.mjs semgrep-test
+    semgrep-scan:
+      run: node scripts/guard/guard.mjs semgrep-scan
